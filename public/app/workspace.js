@@ -451,5 +451,7 @@ $('.ws-tabs').addEventListener('keydown', e => {
 const first = byPath[q.get('file')] ? q.get('file') : (plan.buildings.filter(b => !b.members).sort((a, b) => b.score - a.score)[0]?.id || files[0].path);
 select(first, false);
 show(q.get('tab') === 'code' ? 'code' : 'city');
+/* layout variants to compare (?layout=a..f), behind FEATURES.layouts */
+if (FEATURES.layouts && q.get('layout')) import('./layouts.js').then(m => { window.CodeLensLayout = m.initLayouts(); }).catch(() => {});
 window.__workspaceReady = true;
 }

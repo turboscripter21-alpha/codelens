@@ -24,6 +24,7 @@ export const FEATURES = {
   whereToStart: true,    // numbered markers + list of ~5 files to read first
   search: true,          // Ctrl+K or "/" search over files, paths, functions and exports
   accounts: true,        // email sign-in (6-digit code) or guest, and the History panel
+  layouts: true,         // ?layout=a..g: workspace layout variants to compare (local experiment)
 };
 /* Caps that keep big repos smooth. */
 export const LIMITS = { bikes: 36, cars: 8, trucks: 6, buses: 4, arcs: 30, labels: 80 };
