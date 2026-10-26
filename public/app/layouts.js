@@ -4,7 +4,8 @@
    explore" guide, a friendly legend and a compact, dismissible import notice.
    The buttons only click the workspace's own controls, so nothing is duplicated.
    All text is set with textContent. */
-import { FEATURES } from './features.js';
+import { FEATURES, LAYOUT } from './features.js';
+import { initG } from './layout-g.js';
 const $ = (s, r = document) => r.querySelector(s);
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
@@ -15,6 +16,7 @@ export const LAYOUTS = {
   d: 'Split: city left, tabbed Explore / Ask / Files panel right',
   e: 'Game HUD: quest card, minimap, round action buttons over the city',
   f: 'Dashboard: big top tabs, city with a right inspector and Learn card',
+  g: 'Guide: full city, minimap + legend bottom-left, a builder guide bottom-right with a tools menu and a guided tour',
 };
 
 const ICON = {
@@ -32,7 +34,7 @@ const svg = k => '<svg viewBox="0 0 20 20" aria-hidden="true">' + ICON[k] + '</s
 
 export function initLayouts() {
   if (FEATURES.layouts === false) return null;
-  const q = new URLSearchParams(location.search), L = (q.get('layout') || '').toLowerCase();
+  const q = new URLSearchParams(location.search), L = (q.get('layout') || LAYOUT.default || '').toLowerCase();
   if (!LAYOUTS[L]) return null;
   const body = document.body, cls = 'lay-' + L;
   body.classList.add('lay', cls);
@@ -101,6 +103,7 @@ export function initLayouts() {
   }
 
   const stage = $('.ws-stage'), main = $('.ws-main'), talk = $('.ws-talk'), tree = $('.ws-tree'), ws = $('.ws');
+  if (L === 'g') return initG({ ACTIONS, svg, stage, main, talk, tree, minimap, body, q, ls });
   let setPanel = () => {};
   const mk = (tag, c) => { const e = document.createElement(tag); e.className = c; return e; };
 
@@ -164,7 +167,7 @@ export function initLayouts() {
   return { layout: L, sync };
 }
 
-function minimap(c, P) {
+export function minimap(c, P) {
   const g = c.getContext('2d'), B = P.bounds, pad = 10;
   const sx = (c.width - pad * 2) / (B.x1 - B.x0), sz = (c.height - pad * 2) / (B.z1 - B.z0), s = Math.min(sx, sz);
   const ox = pad + ((c.width - pad * 2) - (B.x1 - B.x0) * s) / 2, oz = pad + ((c.height - pad * 2) - (B.z1 - B.z0) * s) / 2;

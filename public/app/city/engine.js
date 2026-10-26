@@ -799,8 +799,8 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
   const NITE = { bg: new THREE.Color(0x0b1424), sky: new THREE.Color(0x0b1424), hemiS: new THREE.Color(0x7d8cc4), hemiG: new THREE.Color(0x1a1d26), hemi: 0.55, key: 0.42, keyC: new THREE.Color(0xa9bcff), ground: new THREE.Color(0x5d6a5a), base: new THREE.Color(0x6b7078) };
   const sky = new THREE.Group(); sky.visible = !!FEATURES.dayNight; scene.add(sky);
   const disc = (r, color, opacity = 1) => new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshBasicMaterial({ color, fog: false, transparent: opacity < 1, opacity, depthWrite: opacity === 1 }));
-  const sunBall = disc(1, 0xffd36b), sunHalo = disc(1.9, 0xffe7a8, 0.28), moonBall = disc(0.8, 0xe9eefc), moonHalo = disc(1.6, 0x9fb4ff, 0.16);
-  const sunG = new THREE.Group(); sunG.add(sunBall, sunHalo); const moonG = new THREE.Group(); moonG.add(moonBall, moonHalo);
+  const sunBall = disc(1, 0xffd36b), sunHalo = disc(1.32, 0xffe39a, 0.38), sunGlow = disc(1.75, 0xfff1c9, 0.14), moonBall = disc(0.8, 0xe9eefc), moonHalo = disc(1.6, 0x9fb4ff, 0.16);
+  const sunG = new THREE.Group(); sunG.add(sunBall, sunHalo, sunGlow); const moonG = new THREE.Group(); moonG.add(moonBall, moonHalo);
   sky.add(sunG, moonG);
   const skyLight = new THREE.DirectionalLight(0xfff0d0, 0.35); scene.add(skyLight, skyLight.target);   // soft light from the sun / moon disc
   // stars: one Points draw call on a dome around the city
@@ -816,15 +816,57 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
   lampGlow.visible = false; scene.add(lampGlow);
   let qVis = true, night = 0, nightTo = 0, nightFrom = 0, nightT0 = 0;
   const NIGHT_MS = 900;
+  /* clouds (FEATURES.clouds): soft low-poly puffs, ONE instanced mesh (~60 small spheres, one draw call).
+     They sit behind the city in the sky band of the default view and drift slowly sideways;
+     drift only ticks on frames that render anyway (traffic), and freezes at governor level >= 2. */
+  const CLOUD_N = FEATURES.clouds === false ? 0 : 8, PUFFS = 5;
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xc9d4e6, emissiveIntensity: 0.55, flatShading: true, fog: false });
+  const clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), cloudMat, Math.max(1, CLOUD_N * PUFFS));
+  clouds.count = CLOUD_N * PUFFS; clouds.frustumCulled = false; clouds.castShadow = false; clouds.receiveShadow = false; clouds.name = 'clouds';
+  sky.add(clouds); clouds.visible = CLOUD_N > 0;
+  const cloudSeed = (() => { let h = 987654; return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; })();
+  // each cloud: a screen spot in the default view (ndc x, y), a depth factor and puff offsets
+  const cloudDef = Array.from({ length: CLOUD_N }, (_, i) => {
+    const r = cloudSeed, top = i < 6;
+    const nx = top ? -0.92 + (i / 5) * 1.84 + (r() - 0.5) * 0.16 : (i % 2 ? 0.82 : -0.86) + (r() - 0.5) * 0.12;
+    const ny = top ? 0.66 + r() * 0.2 : 0.3 + r() * 0.16;
+    return { nx, ny, depth: 1.35 + r() * 0.5, size: 0.7 + r() * 0.45, speed: 0.6 + r() * 0.7, puffs: Array.from({ length: PUFFS }, (_, k) => [(k - 2) * 0.62 + (r() - 0.5) * 0.25, (k === 2 ? 0.35 : 0) + r() * 0.22, (r() - 0.5) * 0.5, (k === 2 ? 1.0 : 0.62 + r() * 0.25)]) };
+  });
+  const cloudBase = [], cloudRight = new THREE.Vector3(); let cloudUnit = 1, cloudSpan = 1, cloudT = 0;
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
+  function layoutClouds() {
+    if (!CLOUD_N) return;
+    for (let i = 0; i < CLOUD_N; i++) {
+      const c = cloudDef[i], b = cloudBase[i];
+      const off = Math.sin(cloudT * c.speed * 0.035 + i * 1.7) * cloudSpan;   // slow sideways drift along the view's right axis (no wrap pop)
+      for (let k = 0; k < PUFFS; k++) {
+        const [px, py, pz, ps] = c.puffs[k], u = cloudUnit * c.size;
+        _p.copy(b).addScaledVector(cloudRight, px * u * 2.2 + off * cloudUnit); _p.y += py * u * 1.4; _p.z += pz * u;
+        _s.set(u * ps * 1.25, u * ps * 0.78, u * ps); _m.compose(_p, _q, _s); clouds.setMatrixAt(i * PUFFS + k, _m);
+      }
+    }
+    clouds.instanceMatrix.needsUpdate = true;
+  }
+  function stepClouds(dt) { if (!CLOUD_N || !sky.visible) return; cloudT += dt; layoutClouds(); }
   function placeSky() {
-    // the sun / moon sit low over the far side of the city, inside the default view
-    const fwd = new THREE.Vector3().subVectors(controls.target, cam.position).setY(0).normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0));
-    const R = span * 1.25 + 90, p = controls.target.clone().addScaledVector(fwd, R).addScaledVector(right, -R * 0.42); p.y = R * 0.42;
-    const r = R * 0.055;
-    sunG.position.copy(p); sunG.scale.setScalar(r); moonG.position.copy(p); moonG.scale.setScalar(r);
+    // The default camera looks down (the horizon is above the frame), so the sun is placed by
+    // screen position: top-left of the view, a bit behind the city, big and easy to see.
+    cam.updateMatrixWorld();
+    const camDist = cam.position.distanceTo(controls.target);
+    // a point on the ray through screen spot (nx, ny), `depth` camera-distances away, but never lower than `floor` (so it stays in the sky, above the ground)
+    const at = (nx, ny, depth, floor = 0) => { const v = new THREE.Vector3(nx, ny, 0.5).unproject(cam).sub(cam.position).normalize(); let d = camDist * depth;
+      if (v.y < 0) d = Math.min(d, Math.max(camDist * 0.25, (cam.position.y - floor) / -v.y)); return cam.position.clone().addScaledVector(v, d); };
+    const p = at(-0.7, 0.62, 1.55, camDist * 0.06);
+    const r = cam.position.distanceTo(p) * 0.036;
+    sunG.position.copy(p); sunG.scale.setScalar(r); moonG.position.copy(p); moonG.scale.setScalar(r * 0.9);
     skyLight.position.copy(p); skyLight.target.position.copy(controls.target);
     stars.position.copy(controls.target); stars.scale.setScalar(span * 2.2 + 400);
+    if (CLOUD_N) {
+      cloudRight.setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize();
+      cloudUnit = camDist * 0.018; cloudSpan = 2.4;
+      cloudDef.forEach((c, i) => { cloudBase[i] = at(c.nx, c.ny, c.depth, camDist * 0.14); });
+      layoutClouds();
+    }
   }
   function applyNight(k) {
     night = k; NIGHT.value = k;
@@ -833,9 +875,10 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     sun.color.copy(DAY.keyC).lerp(NITE.keyC, k); sun.intensity = DAY.key + (NITE.key - DAY.key) * k;
     ground.material.color.copy(DAY.ground).lerp(NITE.ground, k); cityBase.material.color.copy(DAY.base).lerp(NITE.base, k);
     skyLight.color.set(k < 0.5 ? 0xfff0d0 : 0xb8c6ff); skyLight.intensity = 0.35 * (1 - k) + 0.12 * k;
-    sunG.visible = k < 0.98; sunBall.material.opacity = 1 - k; sunBall.material.transparent = k > 0; sunHalo.material.opacity = 0.28 * (1 - k);
+    sunG.visible = k < 0.98; sunBall.material.opacity = 1 - k; sunBall.material.transparent = k > 0; sunHalo.material.opacity = 0.38 * (1 - k); sunGlow.material.opacity = 0.14 * (1 - k);
     moonG.visible = k > 0.02; moonBall.material.transparent = k < 1; moonBall.material.opacity = k; moonHalo.material.opacity = 0.16 * k;
     stars.material.opacity = k; stars.visible = k > 0.02;
+    cloudMat.color.setRGB(1 - 0.72 * k, 1 - 0.7 * k, 1 - 0.6 * k); cloudMat.emissive.setRGB(0.79 * (1 - k) + 0.07 * k, 0.83 * (1 - k) + 0.09 * k, 0.9 * (1 - k) + 0.16 * k);
     lampGlow.visible = k > 0.02; lampGlow.material.opacity = 0.85 * k;
     for (const a of arteryMats) { a.m.color.copy(a.c).multiplyScalar(1 - 0.82 * k); a.m.opacity = a.o * (1 - 0.85 * k); }
     if (artery?.userData.im) artery.userData.im.visible = qVis && k < 0.5;
@@ -921,6 +964,7 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     if (due) {
       simT += dt;
       if (trafficOn) { updateMovers(simT); pool.sync(); artery?.userData.setTime?.(simT); }
+      if (qLevel < 2 && (trafficOn || !motion)) stepClouds(dt);   // clouds freeze at governor level >= 2
       updateDots(simT);
       if (labelsDirty) updateLabels();
       renderer.render(scene, cam); frames++; need = false; lastRenderT = now;
@@ -1018,6 +1062,13 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     debug() { const by = {}; scene.traverse(o => { if (o.isMesh && o.visible) { const k = o.name || '?'; const t = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); by[k] = by[k] || { meshes: 0, tris: 0 }; by[k].meshes++; by[k].tris += Math.round(t); } }); return by; },
     render: () => { updateMovers(simT); pool.sync(); artery?.userData.setTime?.(simT); updateLabels(); renderer.render(scene, cam); return true; },
     setTime: (t) => { simT = t; },
+    screenRect(id) {   // the building's on-screen box (all 8 corners projected), for tour highlights
+      const i = byId.get(id); if (i === undefined) return null; const b = info[i].box, r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let k = 0; k < 8; k++) { v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(cam); const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+    },
+    tallest() { let best = -1, id = null; byId.forEach((i, k) => { if ((info[i].h || 0) > best) { best = info[i].h || 0; id = k; } }); return id; },
     screenPos(id) { const i = byId.get(id); if (i === undefined) return null; const v = info[i].box.getCenter(new THREE.Vector3()).project(cam); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     info: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, programs: renderer.info.programs?.length, frames, buildings: plan.buildings.length, vehicles: movers.length, meshes: countMeshes() }),
     dispose() { running = false; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', onVis); renderer.dispose(); host.replaceChildren(); },

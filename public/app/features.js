@@ -12,6 +12,7 @@ export const FEATURES = {
   plazas: true,          // fountain plaza with benches in blocks with 6+ buildings
   gateway: true,         // the Gateway and exit road at the east edge (cars to the outside world)
   lamps: true,           // street lamps along every road
+  clouds: true,         // a few soft low-poly clouds drifting in the sky (one instanced mesh; freeze while the governor is at level 2+)
   trees: true,           // tree ring around the city
   subPlots: true,        // nested folders as slightly raised sub-plots inside a block
   footpaths: true,       // footpaths between back-to-back rows of lots
@@ -25,6 +26,18 @@ export const FEATURES = {
   search: true,          // Ctrl+K or "/" search over files, paths, functions and exports
   accounts: true,        // email sign-in (6-digit code) or guest, and the History panel
   layouts: true,         // ?layout=a..g: workspace layout variants to compare (local experiment)
+};
+/* Workspace layout. '' = the current layout; set default: 'g' to make the mascot layout the
+   default for everyone (?layout=x in the URL still wins, ?layout=0 forces the current one). */
+export const LAYOUT = { default: '' };
+/* The guide in layout g. Swap the name, lines or art here. art: 'builder' = the built-in SVG
+   builder drawn in code (our own drawing); or a URL to an image (png/svg) to use instead. */
+export const MASCOT = {
+  name: 'Bob',
+  title: 'Bob the Builder',
+  greeting: "Hey, I'm Bob the Builder! Want a tour?",
+  idle: 'Click me for tools and the guided tour.',
+  art: 'builder',
 };
 /* Caps that keep big repos smooth. */
 export const LIMITS = { bikes: 36, cars: 8, trucks: 6, buses: 4, arcs: 30, labels: 80 };

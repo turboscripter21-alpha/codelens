@@ -11,7 +11,7 @@ import { initSummary } from './summary.js';
 import { findEntry, whereToStart } from './insights.js';
 import { mountChip, noteSaved } from './account.js';
 import { createCity } from './city/engine.js';
-import { FEATURES } from './features.js';
+import { FEATURES, LAYOUT } from './features.js';
 import * as Lib from './citylib/index.js';
 import { initChat } from './chat.js';
 import { showMedia, clearMedia, showImage, showCard, sourceToggle, removeToggle } from './media.js';
@@ -452,6 +452,6 @@ const first = byPath[q.get('file')] ? q.get('file') : (plan.buildings.filter(b =
 select(first, false);
 show(q.get('tab') === 'code' ? 'code' : 'city');
 /* layout variants to compare (?layout=a..f), behind FEATURES.layouts */
-if (FEATURES.layouts && q.get('layout')) import('./layouts.js').then(m => { window.CodeLensLayout = m.initLayouts(); }).catch(() => {});
+if (FEATURES.layouts && (q.get('layout') || LAYOUT.default) && q.get('layout') !== '0') import('./layouts.js').then(m => { window.CodeLensLayout = m.initLayouts(); }).catch(() => {});
 window.__workspaceReady = true;
 }
