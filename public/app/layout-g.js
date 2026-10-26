@@ -147,6 +147,8 @@ export function initG({ ACTIONS, svg, stage, main, talk, tree, minimap, body, q,
   stage.append(ui);
 
   /* the spotlight lives on the page so it can ring the chat panel too */
+  // nothing in g should scroll the document (a focus or ring at the edge used to shift the whole page left)
+  addEventListener('scroll', () => { if ((scrollX || scrollY) && body.classList.contains('lay-g')) scrollTo(0, 0); }, { passive: true });
   const spot = el('div', 'lg-spot'); spot.setAttribute('aria-hidden', 'true'); spot.hidden = true; ui.append(spot);
 
   /* ---------- the file chat: only when a building is picked; slides in, closable ---------- */

@@ -38,7 +38,8 @@ for (const [w, h] of sizes) {
   await pg.evaluate(() => { if (document.body.classList.contains("is-night")) (document.querySelector("[data-theme]") as Any).click(); });
   await pg.waitForTimeout(3200);
   const sfx = w === 1280 ? "" : "-1920";
-  const shot = (n: string) => pg.screenshot({ path: `${OUT}/${n}${sfx}.png` });
+  const scrolled: string[] = [];
+  const shot = async (n: string) => { const sx = await pg.evaluate(() => scrollX + "," + scrollY); if (sx !== "0,0") scrolled.push(n + "@" + sx); return pg.screenshot({ path: `${OUT}/${n}${sfx}.png` }); };
   const facts: Any = await pg.evaluate(() => {
     const vis = (s: string) => { const e = document.querySelector(s) as Any; return !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"; };
     const P = (window as Any).__codelensPlan; const b0 = P.buildings[0], d0 = P.districts[0];
@@ -104,7 +105,7 @@ for (const [w, h] of sizes) {
   facts.fpsNight = await fpsOf(pg);
   await pg.click(".lg-bobbtn"); await pg.waitForTimeout(1400); await shot("g-menu-open-night"); await pg.keyboard.press("Escape");
   await pg.evaluate(() => (document.querySelector("[data-theme]") as Any).click()); await pg.waitForTimeout(400);
-  res[w] = facts; res[`errors.${w}`] = errs; await pg.close();
+  facts.pageScrolledAt = scrolled; res[w] = facts; res[`errors.${w}`] = errs; await pg.close();
 }
 // 1024 + reduced motion smoke check
 {

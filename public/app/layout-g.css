@@ -67,6 +67,8 @@ body.lay-g .ws-talk > .ws-who { padding-right: var(--g-6); }
 
 /* ---------- overlay root (inside the stage) ---------- */
 .lg-ui { display: none; }
+/* the page itself never scrolls in g: spotlight rings and the parked chat sit at the edges */
+html:has(> body.lay-g), body.lay-g { overflow: clip; overscroll-behavior: none; }
 body.lay-g .lg-ui { display: block; position: absolute; inset: 0; z-index: 5; pointer-events: none; font-family: var(--sc-font-text); }
 body.lay-g .lg-ui > * { pointer-events: auto; }
 body.lay-g .ws-start { z-index: 6; }
