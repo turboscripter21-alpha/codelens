@@ -70,6 +70,7 @@ export function initChat({ project, current, fileContext, projectContext, source
       const j = { text: r.text };
       $('p', wait).textContent = j.text || '';
       history.push({ role: 'user', text: question }, { role: 'model', text: (j.text || '').slice(0, 2000) });
+      try { dispatchEvent(new CustomEvent('codelens:chat', { detail: { question, text: j.text || '', file, scope } })); } catch { /* */ }
     } catch {
       wait.classList.remove('is-wait'); wait.classList.add('is-err');
       $('p', wait).textContent = 'Could not reach CodeLens. Check your connection and try again.';

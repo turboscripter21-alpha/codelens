@@ -26,23 +26,30 @@ export const FEATURES = {
   search: true,          // Ctrl+K or "/" search over files, paths, functions and exports
   accounts: true,        // email sign-in (6-digit code) or guest, and the History panel
   layouts: true,         // ?layout=a..g: workspace layout variants to compare (local experiment)
+  BOB_EVERYWHERE: true,  // small 3D (or SVG) Bob helper in the corner on every page; city uses the in-scene guide
+  BOB_CURSOR: true,      // yellow-glove / hard-hat cursors app-wide (text inputs and Monaco stay text)
 };
 /* Workspace layout. '' = the current layout; set default: 'g' to make the mascot layout the
    default for everyone (?layout=x in the URL still wins, ?layout=0 forces the current one). */
-export const LAYOUT = { default: '' };
-/* The guide in layout g. Swap the name, lines or art here. art: 'builder' = the built-in SVG
-   builder drawn in code (our own drawing); or a URL to an image (png/svg) to use instead. */
+export const LAYOUT = { default: 'g' };
+/* The guide in layout g (and the in-city 3D assistant). art: 'builder' = the built-in drawing
+   (SVG or the three.js character); or a URL to an image. mode: '2d' | '3d' (this branch defaults to 3d).
+   ?mascot=2d or ?mascot=3d overrides for one visit. */
 export const MASCOT = {
   name: 'Bob',
   title: 'Bob the Builder',
   greeting: "Hey, I'm Bob the Builder! Want a tour?",
   idle: 'Click me for tools and the guided tour.',
   art: 'builder',
+  mode: '3d',
 };
 /* Caps that keep big repos smooth. */
 export const LIMITS = { bikes: 36, cars: 8, trucks: 6, buses: 4, arcs: 30, labels: 80 };
 
 try {
-  const ff = new URLSearchParams(location.search).get('ff');
+  const q = new URLSearchParams(location.search);
+  const ff = q.get('ff');
   if (ff) for (const kv of ff.split(',')) { const [k, v] = kv.split(':'); if (Object.prototype.hasOwnProperty.call(FEATURES, k)) FEATURES[k] = v !== '0' && v !== 'false'; }
+  const m = q.get('mascot');
+  if (m === '2d' || m === '3d') MASCOT.mode = m;
 } catch (err) { /* not in a browser */ }

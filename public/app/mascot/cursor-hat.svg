@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Original CodeLens cursor: a yellow hard hat. Drawn in code for CodeLens. Hotspot: 10,8 -->
+  <ellipse cx="16" cy="20" rx="14" ry="6" fill="#F0B40E" stroke="#241C12"/>
+  <ellipse cx="16" cy="13" rx="9" ry="9" fill="#FFD54A" stroke="#241C12"/>
+  <rect x="15" y="5" width="2" height="13" fill="#F6C21A" stroke="#241C12"/>
+  <rect x="8" y="16" width="16" height="4" rx="1" fill="#D9A00C" stroke="#241C12"/>
+  <circle cx="12.5" cy="19.5" r="1.5" fill="#241C12"/>
+  <circle cx="19.5" cy="19.5" r="1.5" fill="#241C12"/>
+</svg>

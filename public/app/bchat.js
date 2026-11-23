@@ -62,6 +62,7 @@ export function initBuildingChat({ project, byPath, source, fileContext, startLi
     if (!key || f.secret) {
       const a = offline();
       bubble('ai', a, 'is-local');
+      try { dispatchEvent(new CustomEvent('codelens:chat', { detail: { question, text: a, file: f.path, scope: 'file', offline: true } })); } catch { /* */ }
       // An open question needs AI: offer the key pop-up (once per question, never forced).
       if (!key && !isCanned && !f.secret) {
         const li = bubble('ai', 'For a real answer to that, add your free Gemini key.', 'is-note');
@@ -83,6 +84,7 @@ export function initBuildingChat({ project, byPath, source, fileContext, startLi
     if (r.ok) {
       $('p', wait).textContent = r.text || '(no answer)';
       history.push({ role: 'user', text: question }, { role: 'model', text: (r.text || '').slice(0, 2000) });
+      try { dispatchEvent(new CustomEvent('codelens:chat', { detail: { question, text: r.text || '', file: f.path, scope: 'file' } })); } catch { /* */ }
     } else {
       wait.classList.add('is-err');
       $('p', wait).textContent = r.error + (isCanned ? ' Offline answer: ' + offline() : '');

@@ -73,6 +73,8 @@ export function initG({ ACTIONS, svg, stage, main, talk, tree, minimap, body, q,
   const L = 'g', city = () => window.__codelensCity, W = () => window.CodeLensWorkspace, P = window.__codelensPlan;
   const icon = k => ICON_G[k] ? '<svg viewBox="0 0 20 20" aria-hidden="true">' + ICON_G[k] + '</svg>' : svg(k);
   const name = MASCOT.name || 'Bob';
+  const use3d = MASCOT.mode === '3d';
+  if (use3d) body.classList.add('bob-3d');
   const ui = el('div', 'lg-ui');
 
   /* ---------- the view tabs: a small pill top-right (Code tab opens the file) ---------- */
@@ -120,7 +122,7 @@ export function initG({ ACTIONS, svg, stage, main, talk, tree, minimap, body, q,
   const grid = el('div', 'lg-menu__grid');
   const items = [];
   const ITEMS = [
-    { key: 'guide', label: 'Start the guided tour', hint: name + ' shows you around, step by step', run: () => startTour(0), primary: true },
+    { key: 'guide', label: 'Start the guided tour', hint: name + ' shows you around, step by step', run: () => (use3d && window.__bobGuide ? window.__bobGuide.startTour(0) : startTour(0)), primary: true },
     { key: 'start', ...ACTIONS.start, primary: false },
     { key: 'tour', ...ACTIONS.tour },
     { key: 'ask', label: 'Ask a file', hint: 'Pick a building, then ask it anything', run: () => { openTalk(); const i = $('[data-follow]'); if (i) setTimeout(() => i.focus(), 280); } },
@@ -260,7 +262,8 @@ export function initG({ ACTIONS, svg, stage, main, talk, tree, minimap, body, q,
   const intro = $('[data-intro]');
   if (intro?.open) { intro.close(); }
   const first = ls.get('codelens.g.greeted') !== '1' || q.has('guide');
-  if (q.get('tour') != null) setTimeout(() => startTour(Math.max(0, Math.min(STEPS.length - 1, (+q.get('tour') || 1) - 1))), 400);
+  if (use3d) { bubble.hidden = true; }
+  else if (q.get('tour') != null) setTimeout(() => startTour(Math.max(0, Math.min(STEPS.length - 1, (+q.get('tour') || 1) - 1))), 400);
   else if (first) setTimeout(() => { if (!document.querySelector('dialog[open]')) greet(); else { const iv = setInterval(() => { if (!document.querySelector('dialog[open]')) { clearInterval(iv); greet(); } }, 500); } }, 500);
   else bubble.hidden = true;
 

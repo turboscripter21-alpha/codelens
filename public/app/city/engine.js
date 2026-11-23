@@ -946,6 +946,7 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
 
   /* ---- loop: exactly one requestAnimationFrame chain; continuous only while something moves */
   const animated = movers.length > 0 || !!artery;
+  const tickers = [];
   function requestRender() { need = true; if (running && !raf && !inTick) raf = requestAnimationFrame(tick); }
   function tick(now) {
     raf = 0; if (!running) return;
@@ -959,8 +960,10 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     if (nightTo !== night) { const k = Math.min(1, (now - nightT0) / NIGHT_MS); applyNight(nightFrom + (nightTo - nightFrom) * (k * k * (3 - 2 * k))); need = true; }
     if (pendingMove && !motion) { const ev = pendingMove; pendingMove = null; hoverAt(ev); }
     const trafficOn = animated && vGroup.visible;
+    let hold = false;
+    for (let i = 0; i < tickers.length; i++) { try { if (tickers[i](dt, now)) hold = true; } catch (err) { console.warn(err); } }
     // idle traffic animates at ~30 fps (half the GPU work); camera motion renders every frame
-    const due = need || motion || dots.length || (trafficOn && now - lastRenderT > 31);
+    const due = need || motion || dots.length || (trafficOn && now - lastRenderT > 31) || hold;
     if (due) {
       simT += dt;
       if (trafficOn) { updateMovers(simT); pool.sync(); artery?.userData.setTime?.(simT); }
@@ -977,7 +980,7 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
       }
       if (hud) drawHud(now);
     } else lastFrameT = 0;
-    if (motion || need || dots.length || trafficOn || nightTo !== night || pendingMove) { if (!raf) raf = requestAnimationFrame(tick); }
+    if (motion || need || dots.length || trafficOn || nightTo !== night || pendingMove || hold) { if (!raf) raf = requestAnimationFrame(tick); }
   }
   placeSky(); applyNight(night0 && FEATURES.dayNight ? 1 : 0); nightTo = night;
   requestRender();
@@ -1071,7 +1074,22 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     tallest() { let best = -1, id = null; byId.forEach((i, k) => { if ((info[i].h || 0) > best) { best = info[i].h || 0; id = k; } }); return id; },
     screenPos(id) { const i = byId.get(id); if (i === undefined) return null; const v = info[i].box.getCenter(new THREE.Vector3()).project(cam); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     info: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, programs: renderer.info.programs?.length, frames, buildings: plan.buildings.length, vehicles: movers.length, meshes: countMeshes() }),
-    dispose() { running = false; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', onVis); renderer.dispose(); host.replaceChildren(); },
+    /* hooks for the in-city guide (Bob): same renderer, no second WebGL context */
+    scene, camera: cam, controls, renderer, requestRender,
+    addTicker(fn) { tickers.push(fn); requestRender(); return () => { const i = tickers.indexOf(fn); if (i >= 0) tickers.splice(i, 1); }; },
+    buildingBox(id) { const i = byId.get(id); return i === undefined ? null : info[i].box; },
+    curbOf(id) { const b = B_(id); if (!b) return null; const d = b.door || b.attach?.pt; return d ? { x: d.x, z: d.z, y: PAD } : { x: b.x, z: b.z, y: PAD }; },
+    gateway() { const g = plan.gateway; if (g) return { x: g.x, z: g.z, y: PAD }; const n = nodes[plan.exitNode]; return n ? { x: n.x, z: n.z, y: PAD } : null; },
+    routeTo(ax, az, bx, bz) {
+      if (!nodes.length) return [{ x: ax, z: az, y: PAD }, { x: bx, z: bz, y: PAD }];
+      const near = (x, z) => { let best = 0, bd = Infinity; for (let i = 0; i < nodes.length; i++) { const d = (nodes[i].x - x) ** 2 + (nodes[i].z - z) ** 2; if (d < bd) { bd = d; best = i; } } return best; };
+      const a = near(ax, az), b = near(bx, bz);
+      const unreachable = !dijkstra(a) || dijkstra(a).dist[b] === Infinity;
+      const mid = unreachable || a === b ? [] : nodePath(a, b).map(i => nodes[i]);
+      const out = [{ x: ax, z: az, y: PAD }, ...mid.map(p => ({ x: p.x, z: p.z, y: PAD })), { x: bx, z: bz, y: PAD }];
+      return out.filter((p, i) => i === 0 || Math.hypot(p.x - out[i - 1].x, p.z - out[i - 1].z) > 0.35);
+    },
+    dispose() { running = false; tickers.length = 0; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', onVis); renderer.dispose(); host.replaceChildren(); },
   };
   function countMeshes() { const by = {}; scene.traverse(o => { if (o.isMesh && o.visible) { const k = (o.name || '?').replace(/\d+$/, '') + (o.material.transparent ? '(t)' : ''); by[k] = (by[k] || 0) + 1; } }); return by; }
 }

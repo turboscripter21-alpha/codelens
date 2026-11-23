@@ -11,7 +11,7 @@ import { initSummary } from './summary.js';
 import { findEntry, whereToStart } from './insights.js';
 import { mountChip, noteSaved } from './account.js';
 import { createCity } from './city/engine.js';
-import { FEATURES, LAYOUT } from './features.js';
+import { FEATURES, LAYOUT, MASCOT } from './features.js';
 import * as Lib from './citylib/index.js';
 import { initChat } from './chat.js';
 import { showMedia, clearMedia, showImage, showCard, sourceToggle, removeToggle } from './media.js';
@@ -229,6 +229,11 @@ const city = createCity(host, plan, {
 });
 window.__codelensCity = city;
 onTheme = on => city.setNight && city.setNight(on, true);
+if (MASCOT.mode === '3d') {
+  import('./mascot/bob-guide.js').then((m) => {
+    window.__bobGuide = m.initBobGuide({ city, plan, host, files, byPath, buildingOf });
+  }).catch((err) => console.warn('Bob guide failed to load', err));
+}
 
 let chat = null;
 /* Talk to the file */
@@ -277,6 +282,7 @@ function select(p, push) {
     }
   }
   $('[data-say]').textContent = say(f);
+  if (push !== false) window.__bobGuide?.onSelect?.(p);
   $('[data-saycap]').textContent = f.description ? 'Summary from the import.' : 'From the file\'s real stats (no AI). Ask a question below for a Gemini answer; AI can be wrong.';
   chat && chat.renderKey();
   const uses = $('[data-uses]'), by = $('[data-by]'); uses.replaceChildren(); by.replaceChildren();
