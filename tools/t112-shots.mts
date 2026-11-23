@@ -44,7 +44,7 @@ for (const [w, h] of sizes) {
     const vis = (s: string) => { const e = document.querySelector(s) as Any; return !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"; };
     const P = (window as Any).__codelensPlan; const b0 = P.buildings[0], d0 = P.districts[0];
     return { introOpen: !!document.querySelector("dialog[data-intro][open]"), bubble: document.querySelector(".lg-bubble__t")?.textContent, bubbleVisible: vis(".lg-bubble"),
-      talkVisible: vis(".ws-talk"), notice: vis(".lx-notice"), map: vis(".lg-map canvas"), legend: vis(".lg-legend"), bob: vis(".lg-bobbtn"),
+      talkVisible: vis(".ws-talk"), notice: vis(".lx-notice"), map: vis(".lg-map canvas"), legend: vis(".lg-legend"), tools: vis(".lg-toolsbtn"),
       stageShare: (() => { const b = document.querySelector(".ws-stage")!.getBoundingClientRect(); return +((b.width * b.height) / (innerWidth * innerHeight)).toFixed(2); })(),
       bKeys: Object.keys(b0), dKeys: Object.keys(d0), clouds: (window as Any).__codelensCity?.scene?.getObjectByName?.("clouds")?.count ?? null };
   });
@@ -61,7 +61,7 @@ for (const [w, h] of sizes) {
   facts.fpsIdle = await fpsOf(pg);
   await pg.evaluate(() => (window as Any).__codelensCity.fitView()); await pg.waitForTimeout(900);
   // greeting -> "Not now", then open the menu from the guide
-  await pg.click(".lg-bobbtn"); await pg.waitForTimeout(500);
+  await pg.click(".lg-toolsbtn"); await pg.waitForTimeout(500);
   facts.menuItems = await pg.evaluate(() => [...document.querySelectorAll(".lg-item")].map(b => b.querySelector("b")!.textContent + (b.hasAttribute("aria-checked") ? "[" + b.getAttribute("aria-checked") + "]" : "")));
   await shot("g-menu-open-day");
   // keyboard: arrows move focus inside the menu, Esc closes it
@@ -69,11 +69,11 @@ for (const [w, h] of sizes) {
   await pg.keyboard.press("Escape"); await pg.waitForTimeout(300);
   facts.menuClosedByEsc = await pg.evaluate(() => (document.querySelector(".lg-menu") as Any).hidden);
   // toggles from the menu
-  await pg.click(".lg-bobbtn"); await pg.waitForTimeout(300); await pg.click('.lg-item[data-k="health"]'); await pg.waitForTimeout(400);
+  await pg.click(".lg-toolsbtn"); await pg.waitForTimeout(300); await pg.click('.lg-item[data-k="health"]'); await pg.waitForTimeout(400);
   facts.healthOn = await pg.evaluate(() => (window as Any).__codelensCity.colorBy);
   await pg.click('.lg-item[data-k="health"]'); await pg.waitForTimeout(300); await pg.keyboard.press("Escape"); await pg.waitForTimeout(300);
   // the guided tour
-  // the guided tour: one shot per step (1..8), each after the camera has landed and Bob has finished typing
+  // the guided tour: one shot per step (1..8), each after the camera has landed and the card has finished typing
   await pg.evaluate(() => (window as Any).CodeLensLayout.tour.start(0));
   const titles: string[] = [];
   for (let i = 1; i <= 8; i++) {
@@ -103,7 +103,7 @@ for (const [w, h] of sizes) {
   await pg.evaluate(() => (window as Any).__codelensCity.fitView()); await pg.waitForTimeout(900);
   await pg.evaluate(() => (document.activeElement as Any)?.blur?.()); await pg.mouse.move(5, 300); await shot("g-default-night");
   facts.fpsNight = await fpsOf(pg);
-  await pg.click(".lg-bobbtn"); await pg.waitForTimeout(1400); await shot("g-menu-open-night"); await pg.keyboard.press("Escape");
+  await pg.click(".lg-toolsbtn"); await pg.waitForTimeout(1400); await shot("g-menu-open-night"); await pg.keyboard.press("Escape");
   await pg.evaluate(() => (document.querySelector("[data-theme]") as Any).click()); await pg.waitForTimeout(400);
   facts.pageScrolledAt = scrolled; res[w] = facts; res[`errors.${w}`] = errs; await pg.close();
 }
@@ -114,7 +114,7 @@ for (const [w, h] of sizes) {
   await pg.goto(`${BASE}/workspace.html?layout=g`);
   await pg.waitForFunction(() => (window as Any).CodeLensLayout, null, { timeout: 120000 }); await pg.waitForTimeout(2500);
   await pg.evaluate(() => { document.querySelector(".lg-bubble .lg-x")?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
-  await pg.click(".lg-bobbtn"); await pg.waitForTimeout(400);
+  await pg.click(".lg-toolsbtn"); await pg.waitForTimeout(400);
   await pg.screenshot({ path: `${OUT}/g-1024-menu-reduced-motion.png` });
   res.r1024 = { overlap: await pg.evaluate(() => { const a = document.querySelector(".lg-dockl")!.getBoundingClientRect(), b = document.querySelector(".lg-guide")!.getBoundingClientRect(); return a.right > b.left && a.bottom > b.top; }) };
   res["errors.1024"] = errs; await pg.close();

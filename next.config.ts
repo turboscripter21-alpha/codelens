@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 // CSP for the static CodeLens pages in public/. The only inline script is workspace.html's
 // importmap, allowed by its hash (computed from the file, so editing it can't break the page).
-const inlineHashes = ["workspace.html", "index.html", "building.html", "sandbox.html"].flatMap((f) => {
+const inlineHashes = ["workspace.html", "index.html", "building.html"].flatMap((f) => {
   const html = readFileSync(join(process.cwd(), "public", f), "utf8");
   return [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
     (m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`,
@@ -53,7 +53,7 @@ const nextConfig: NextConfig = {
   // DB drivers load at runtime on the server only (Postgres for history; PGlite only in local dev / tests).
   serverExternalPackages: ["postgres", "@electric-sql/pglite"],
   async headers() {
-    const staticPages = ["/", "/building", "/workspace", "/sandbox", "/:page(index|building|workspace|sandbox).html"];
+    const staticPages = ["/", "/building", "/workspace", "/:page(index|building|workspace).html"];
     return [
       { source: "/:path*", headers: [...common, { key: "Content-Security-Policy", value: appCsp }] },
       ...staticPages.map((source) => ({ source, headers: [...common, { key: "Content-Security-Policy", value: staticCsp }] })),
@@ -66,7 +66,6 @@ const nextConfig: NextConfig = {
         { source: "/", destination: "/index.html" },
         { source: "/building", destination: "/building.html" },
         { source: "/workspace", destination: "/workspace.html" },
-        { source: "/sandbox", destination: "/sandbox.html" },
       ],
       afterFiles: [],
       fallback: [],

@@ -11,7 +11,7 @@ test("no hard-coded sample data is shipped to the app", () => {
 });
 
 test("pages never fall back to a sample project", () => {
-  for (const p of ["public/app/workspace.js", "public/app/building.js", "public/app/focus.js", "public/codelens.js", "public/index.html", "public/workspace.html", "public/building.html", "public/sandbox.html", "lib/bridge/index.ts", "components/ui/CityScreen.tsx", "components/ui/ImportScreen.tsx"]) {
+  for (const p of ["public/app/workspace.js", "public/app/building.js", "public/app/focus.js", "public/codelens.js", "public/index.html", "public/workspace.html", "public/building.html", "lib/bridge/index.ts", "components/ui/CityScreen.tsx", "components/ui/ImportScreen.tsx"]) {
     const s = read(p);
     assert.ok(!/\?sample|sampleFromPrototype|demo-project|Try the sample|source=sample|project\.js'|code\.js'/.test(s), p);
   }

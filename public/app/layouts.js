@@ -16,7 +16,7 @@ export const LAYOUTS = {
   d: 'Split: city left, tabbed Explore / Ask / Files panel right',
   e: 'Game HUD: quest card, minimap, round action buttons over the city',
   f: 'Dashboard: big top tabs, city with a right inspector and Learn card',
-  g: 'Guide: full city, minimap + legend bottom-left, a builder guide bottom-right with a tools menu and a guided tour',
+  g: 'Guide: full city, minimap + legend bottom-left, Tools bottom-right with a tools menu and a guided tour',
 };
 
 const ICON = {

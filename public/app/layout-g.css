@@ -59,7 +59,7 @@ body.lay-g:not(.lx-files) .ws-tree { display: none; }
 body.lay-g .ws-talk { position: absolute; z-index: 6; top: 3.6rem; right: var(--g-4); width: 21rem; max-height: calc(100% - 16rem); padding: var(--g-4) var(--g-5);
   border: 0; border-radius: var(--g-r-lg); background: var(--g-panel-solid); box-shadow: inset 0 0 0 1px var(--g-line), var(--g-shadow-lg);
   transition: transform 280ms var(--g-ease), opacity 200ms; will-change: transform; }
-/* the chat owns the right side while it is open: Bob's idle bubble steps aside (the tour still talks) */
+/* the chat owns the right side while it is open: the idle tour card steps aside (the tour still talks) */
 body.lay-g.lx-talk-open:not(.lg-touring) .lg-bubble { opacity: 0; visibility: hidden; pointer-events: none; }
 body.lay-g:not(.lx-talk-open) .ws-talk { transform: translateX(calc(100% + 2rem)); opacity: 0; pointer-events: none; visibility: hidden; transition: transform 240ms var(--g-ease), opacity 200ms, visibility 0s 260ms; }
 body.lay-g .lg-talkx { position: absolute; top: var(--g-2); right: var(--g-2); z-index: 1; }
@@ -96,25 +96,23 @@ body.lay-g .lg-legend .ws-colorlegend:not(:empty) { display: flex; flex-wrap: wr
 body.lay-g .lg-legend__keys { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: var(--g-2) 0 0; padding-top: var(--g-2); border-top: 1px solid var(--g-line); color: var(--g-ink-3); }
 body.lay-g .lg-legend kbd { font: 600 0.625rem/1 var(--sc-font-text); padding: 2px 5px; border-radius: 5px; background: var(--g-hover); color: var(--g-ink-2); box-shadow: inset 0 -1px 0 var(--g-line); }
 
-/* ---------- bottom-right: the guide ---------- */
-body.lay-g .lg-guide { position: absolute; right: var(--g-4); bottom: var(--g-2); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+/* ---------- bottom-right: Tools ---------- */
+body.lay-g .lg-guide { position: absolute; right: var(--g-4); bottom: var(--g-4); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
 body.lay-g .lg-guide > * { pointer-events: auto; }
-body.lay-g .lg-bobbtn { position: relative; width: 7.5rem; height: 9.1rem; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--g-r-lg); -webkit-tap-highlight-color: transparent; }
-body.lay-g .lg-bobbtn:focus-visible { outline: 3px solid var(--g-focus); outline-offset: 2px; }
-body.lay-g .lg-bob { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 10px rgb(16 24 40 / 0.25)); transform-origin: 50% 100%;
-  animation: lg-bob 3.2s ease-in-out infinite; transition: transform 160ms var(--g-ease); }
-body.lay-g .lg-bobbtn:hover .lg-bob { animation-play-state: paused; transform: translateY(-4px) scale(1.04); }
-body.lay-g .lg-bobbtn.is-hop .lg-bob { animation: lg-hop 520ms var(--g-pop), lg-bob 3.2s ease-in-out 520ms infinite; }
-body.lay-g .lg-bob__arm { transform-origin: 100px 88px; animation: lg-wave 3.2s ease-in-out infinite; }
-body.lay-g .lg-bob__eyes { transform-origin: 70px 53px; animation: lg-blink 5s infinite; }
-body.lay-g .lg-bobtag { position: absolute; left: 50%; bottom: 0; translate: -50% 0; padding: 2px 10px; border-radius: 99px; font: 800 var(--g-t-xs)/1.4 var(--sc-font-text); letter-spacing: 0.04em;
-  background: var(--g-accent); color: var(--g-accent-ink); box-shadow: 0 0 0 2px var(--g-panel-solid), 0 4px 10px -4px rgb(16 24 40 / 0.4); pointer-events: none; }
-body.lay-g .lg-bobbtn[aria-expanded="true"] .lg-bobtag { background: var(--g-ink); color: var(--g-panel-solid); }
+body.lay-g .lg-toolsbtn { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 3.15rem; padding: 0.55rem 1.25rem 0.55rem 0.95rem; border: 0; border-radius: 99px;
+  background: var(--g-accent); color: var(--g-accent-ink); font: 800 var(--g-t-lg)/1 var(--sc-font-text); letter-spacing: 0.01em; cursor: pointer;
+  box-shadow: 0 8px 22px -8px rgb(201 147 0 / 0.95), inset 0 0 0 1px rgb(150 105 0 / 0.28); transition: transform 140ms var(--g-ease), box-shadow 140ms, background-color 140ms, color 140ms;
+  -webkit-tap-highlight-color: transparent; }
+body.lay-g .lg-toolsbtn svg { width: 1.2rem; height: 1.2rem; flex: none; }
+body.lay-g .lg-toolsbtn:hover { transform: translateY(-1px); box-shadow: 0 12px 26px -8px rgb(201 147 0 / 1), inset 0 0 0 1px rgb(150 105 0 / 0.35); }
+body.lay-g .lg-toolsbtn:active { transform: scale(0.98); }
+body.lay-g .lg-toolsbtn:focus-visible { outline: 3px solid var(--g-focus); outline-offset: 2px; }
+body.lay-g .lg-toolsbtn[aria-expanded="true"] { background: var(--g-ink); color: var(--g-panel-solid); box-shadow: var(--g-shadow-lg); }
 
-/* speech bubble */
+/* tour card */
 body.lay-g .lg-bubble { position: relative; margin: 0 var(--g-6) var(--g-2) 0; width: max-content; max-width: 17rem; padding: var(--g-3) var(--g-4); border-radius: var(--g-r-xl);
   background: var(--g-panel-solid); color: var(--g-ink); box-shadow: inset 0 0 0 1px var(--g-line), var(--g-shadow-lg); font-size: var(--g-t-md); line-height: 1.45; transform-origin: 85% 100%; }
-body.lay-g .lg-bubble::after { content: ""; position: absolute; right: 2.6rem; bottom: -7px; width: 14px; height: 14px; background: var(--g-panel-solid); rotate: 45deg; border-radius: 0 0 4px 0;
+body.lay-g .lg-bubble::after { content: ""; position: absolute; right: 2.1rem; bottom: -7px; width: 14px; height: 14px; background: var(--g-panel-solid); rotate: 45deg; border-radius: 0 0 4px 0;
   box-shadow: 1px 1px 0 var(--g-line); }
 body.lay-g .lg-bubble[hidden] { display: none; }
 body.lay-g .lg-bubble.is-in { animation: lg-pop 300ms var(--g-pop); }
@@ -141,12 +139,12 @@ body.lay-g .lg-bb.is-ghost { background: var(--g-hover); color: var(--g-ink-2); 
 body.lay-g .lg-bb.is-ghost:hover { color: var(--g-ink); background: color-mix(in oklab, var(--g-ink) 11%, transparent); }
 body.lay-g .lg-bubble:not(.is-wide) .lg-bb.is-go { margin-left: 0; }
 
-/* tools menu: pops above the guide */
+/* tools menu: pops above the Tools button */
 body.lay-g .lg-menu { width: 30rem; max-width: calc(100vw - 2rem); margin: 0 0 var(--g-2); padding: var(--g-4); background: var(--g-panel);
   transform-origin: 88% 100%; opacity: 0; transform: translateY(10px) scale(0.94); transition: opacity 160ms var(--g-ease), transform 220ms var(--g-pop); }
 body.lay-g .lg-menu.is-open { opacity: 1; transform: none; }
 body.lay-g .lg-menu[hidden] { display: none; }
-body.lay-g .lg-menu::after { content: ""; position: absolute; right: 3.3rem; bottom: -7px; width: 14px; height: 14px; background: inherit; rotate: 45deg; border-radius: 0 0 4px 0; box-shadow: 1px 1px 0 var(--g-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.lay-g .lg-menu::after { content: ""; position: absolute; right: 2.1rem; bottom: -7px; width: 14px; height: 14px; background: inherit; rotate: 45deg; border-radius: 0 0 4px 0; box-shadow: 1px 1px 0 var(--g-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
 body.lay-g .lg-menu__hd { padding: 0 var(--g-1) var(--g-3); }
 body.lay-g .lg-menu__h { margin: 0; font-size: var(--g-t-lg); font-weight: 800; }
 body.lay-g .lg-menu__sub { margin: 2px 0 0; font-size: var(--g-t-xs); color: var(--g-ink-3); }
@@ -191,17 +189,13 @@ body.lay-g.lg-touring.lg-dim .ws-talk, body.lay-g.lg-touring.lg-dim .ws-start { 
 body.lay-g.lg-touring .ws-tabs { z-index: 3; }
 
 /* ---------- motion ---------- */
-@keyframes lg-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes lg-hop { 0% { transform: translateY(0) scale(1); } 35% { transform: translateY(-9px) scale(1.04, 0.97); } 70% { transform: translateY(0) scale(0.98, 1.02); } 100% { transform: none; } }
-@keyframes lg-wave { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(-14deg); } 70% { transform: rotate(8deg); } 78% { transform: rotate(-12deg); } 86% { transform: rotate(5deg); } }
-@keyframes lg-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
 @keyframes lg-pop { from { opacity: 0; transform: translateY(8px) scale(0.92); } to { opacity: 1; transform: none; } }
 @keyframes lg-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes lg-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lg-ring { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.08); } }
 @keyframes lg-in-l { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  body.lay-g .lg-bob, body.lay-g .lg-bob__arm, body.lay-g .lg-bob__eyes, body.lay-g .lg-spot::after, body.lay-g .lg-bubble.is-in, body.lay-g .lg-bobbtn.is-hop .lg-bob, body.lay-g .ws-tree { animation: none; }
+  body.lay-g .lg-spot::after, body.lay-g .lg-bubble.is-in, body.lay-g .ws-tree { animation: none; }
   body.lay-g .lg-item { animation: none; opacity: 1; }
   body.lay-g .lg-menu, body.lay-g .ws-talk, body.lay-g .lg-spot, body.lay-g .lg-switch i, body.lay-g .lg-dots li { transition: none; }
 }
@@ -214,7 +208,6 @@ body.lay-g.lg-touring .ws-tabs { z-index: 3; }
 }
 @media (max-width: 1180px) {
   body.lay-g .lg-legend__keys { display: none; }
-  body.lay-g .lg-bobbtn { width: 6.4rem; height: 7.8rem; }
   body.lay-g .lg-menu { width: 27rem; }
   body.lay-g .ws-import.lx-notice { max-width: calc(100% - 18rem); left: var(--g-4); translate: 0 0; }
 }

@@ -1,7 +1,7 @@
 // TEST FIXTURES: hostile archives and file names, built in memory (nothing is executed).
 import { zipSync, strToU8 } from "fflate";
 
-/** Store-only zip builder that lets us write ANY entry name (fflate's zipSync normalizes nothing,
+/** Store-only zip writer that lets us write ANY entry name (fflate's zipSync normalizes nothing,
  *  but we also need duplicate names, which an object literal can't express). */
 export function rawZip(entries: { name: string; data: Uint8Array }[]): Uint8Array {
   const enc = new TextEncoder();

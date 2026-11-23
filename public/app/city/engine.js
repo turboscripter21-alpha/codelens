@@ -1074,7 +1074,7 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     tallest() { let best = -1, id = null; byId.forEach((i, k) => { if ((info[i].h || 0) > best) { best = info[i].h || 0; id = k; } }); return id; },
     screenPos(id) { const i = byId.get(id); if (i === undefined) return null; const v = info[i].box.getCenter(new THREE.Vector3()).project(cam); const r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     info: () => ({ ...renderer.info.render, geometries: renderer.info.memory.geometries, programs: renderer.info.programs?.length, frames, buildings: plan.buildings.length, vehicles: movers.length, meshes: countMeshes() }),
-    /* hooks for the in-city guide (Bob): same renderer, no second WebGL context */
+    /* hooks for overlays that share this renderer (no second WebGL context) */
     scene, camera: cam, controls, renderer, requestRender,
     addTicker(fn) { tickers.push(fn); requestRender(); return () => { const i = tickers.indexOf(fn); if (i >= 0) tickers.splice(i, 1); }; },
     buildingBox(id) { const i = byId.get(id); return i === undefined ? null : info[i].box; },

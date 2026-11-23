@@ -38,13 +38,13 @@ export function createLevitator(host, { reduce = false } = {}) {
   shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
   let size = 1, height = 1, footW = 1, footD = 1, raf = 0, t0 = performance.now(), running = false;
-  const TURN = 16, BOB = 3.4;           // seconds per full turn, seconds per bob
+  const TURN = 16, FLOAT = 3.4;         // seconds per full turn, seconds per float cycle
 
   function fit() {
     const w = host.clientWidth || 1, h = host.clientHeight || 1;
     renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
     cam.aspect = w / h;
-    // fit the turning building: its footprint circle across, its height (plus bob) up
+    // fit the turning building: its footprint circle across, its height (plus the float) up
     const rh = 0.5 * Math.hypot(footW, footD), vt = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), ht = vt * cam.aspect;
     const dist = Math.max((height * 0.62 + rh * 0.35) / vt, (rh * 1.2) / ht) + rh;
     const look = new THREE.Vector3(0, height * 0.55, 0);
@@ -56,7 +56,7 @@ export function createLevitator(host, { reduce = false } = {}) {
   }
   function pose(t) {
     if (reduce) { spin.rotation.y = -0.6; lift.position.y = height * 0.08; shadow.scale.set(size * 1.5, size * 1.5, 1); shadow.material.opacity = 0.85; return; }
-    const b = Math.sin((t / BOB) * Math.PI * 2);              // -1..1
+    const b = Math.sin((t / FLOAT) * Math.PI * 2);              // -1..1
     lift.position.y = height * (0.08 + 0.035 * b);
     spin.rotation.y = -0.6 + (t / TURN) * Math.PI * 2;
     const s = size * (1.5 - 0.12 * b);                        // higher: smaller, fainter shadow
