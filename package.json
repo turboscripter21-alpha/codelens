@@ -18,7 +18,7 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "fflate": "^0.8.3",
-    "next": "16.4.2",
+    "next": "16.4.6",
     "postgres": "^3.4.9",
     "prism-react-renderer": "^2.4.1",
     "react": "19.3.0",
@@ -34,7 +34,7 @@
     "@types/three": "^0.186.0",
     "esbuild": "^0.28.2",
     "eslint": "^9",
-    "eslint-config-next": "16.4.2",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"

@@ -46,6 +46,9 @@ const appCsp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  experimental: {
+    agentUpgrade: "security",
+  },
   cacheComponents: true,
   // The CodeLens frontend is the static site in public/ (landing, building, workspace).
   // Clean URLs map onto those files; the API routes in app/api are the backend.
