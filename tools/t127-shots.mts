@@ -1,6 +1,5 @@
 // t127: no artery road, lights/trees stay on while panning, free camera after a building click.
 // node --import tsx tools/t127-shots.mts <baseUrl>
-// @ts-expect-error -- playwright-core lives outside this project on the dev box
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 const pwPath = [
