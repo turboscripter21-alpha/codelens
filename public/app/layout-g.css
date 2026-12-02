@@ -188,6 +188,16 @@ body.lay-g.lg-touring .lg-ui { z-index: 8; }
 body.lay-g.lg-touring.lg-dim .ws-talk, body.lay-g.lg-touring.lg-dim .ws-start { z-index: 9; }
 body.lay-g.lg-touring .ws-tabs { z-index: 3; }
 
+
+/* Back to city: shown while a building is selected; restores the camera from before the fly-to. */
+body.lay-g .lg-back { position: absolute; bottom: var(--g-4); left: 50%; z-index: 6; pointer-events: auto;
+  height: 2.35rem; padding: 0 1.05rem; border: 0; border-radius: 999px; cursor: pointer;
+  font: 700 0.92rem/1 var(--sc-font-text); color: #12161C; background: #ffc21a;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 6px 18px -6px rgb(0 0 0 / 0.45);
+  transform: translateX(-50%); }
+body.lay-g .lg-back:hover, body.lay-g .lg-back:focus-visible { background: #ffe079; outline: 2px solid #fff; outline-offset: 2px; }
+body.lay-g .lg-back[hidden] { display: none; }
+body.lay-g.lg-touring .lg-back { display: none; }
 /* ---------- motion ---------- */
 @keyframes lg-pop { from { opacity: 0; transform: translateY(8px) scale(0.92); } to { opacity: 1; transform: none; } }
 @keyframes lg-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

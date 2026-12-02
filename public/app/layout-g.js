@@ -103,13 +103,27 @@ export function initG({ ACTIONS, svg, stage, main, talk, tree, minimap, body, q,
   /* ---------- the file chat: only when a building is picked; slides in, closable ---------- */
   const tx = el('button', 'lg-x lg-talkx'); tx.type = 'button'; tx.innerHTML = icon('close'); tx.setAttribute('aria-label', 'Close the file panel');
   talk.prepend(tx);
-  function openTalk() { body.classList.add('lx-talk-open'); talk.inert = false; }
-  function closeTalk() { body.classList.remove('lx-talk-open'); talk.inert = true; }
-  tx.addEventListener('click', closeTalk);
+  /* Back to city: visible while a building is selected; restores the camera from before the fly-to. */
+  const back = el('button', 'lg-panel lg-back'); back.type = 'button'; back.hidden = true;
+  back.setAttribute('aria-label', 'Back to city');
+  back.append(el('b', null, 'Back to city'));
+  ui.append(back);
+  function showBack() { back.hidden = false; }
+  function hideBack() { back.hidden = true; }
+  function openTalk() { body.classList.add('lx-talk-open'); talk.inert = false; showBack(); }
+  function closeTalk() { body.classList.remove('lx-talk-open'); talk.inert = true; hideBack(); }
+  function leaveBuilding({ restore = false } = {}) {
+    if (restore) city()?.restoreView?.();
+    else city()?.stopFlight?.();
+    W()?.deselect?.();
+    closeTalk();
+  }
+  tx.addEventListener('click', () => leaveBuilding({ restore: false }));
+  back.addEventListener('click', () => leaveBuilding({ restore: true }));
   talk.inert = true;
   // workspace.select() already ran for the first file; from now on every pick opens the panel
   const c0 = city();
-  if (c0 && !c0.__lgWrapped) { const orig = c0.select.bind(c0); c0.select = id => { orig(id); if (id != null && ready) openTalk(); }; c0.__lgWrapped = true; }
+  if (c0 && !c0.__lgWrapped) { const orig = c0.select.bind(c0); c0.select = id => { orig(id); if (id != null && ready) openTalk(); else if (id == null) closeTalk(); }; c0.__lgWrapped = true; }
   let ready = false; setTimeout(() => { ready = true; }, 0);
 
   /* ---------- menu open / close + keyboard ---------- */
@@ -196,10 +210,18 @@ export function initG({ ACTIONS, svg, stage, main, talk, tree, minimap, body, q,
     toolsBtn.focus({ preventScroll: true });
   }
   addEventListener('keydown', e => {
-    if (!tour.on || document.querySelector('dialog[open]') || e.target.closest?.('input, textarea')) return;
-    if (e.key === 'Escape') { e.preventDefault(); endTour(); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); STEPS[tour.i].done ? endTour(true) : show(tour.i + 1); }
-    else if (e.key === 'ArrowLeft' && tour.i > 0) { e.preventDefault(); show(tour.i - 1); }
+    if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea')) return;
+    if (tour.on) {
+      if (e.key === 'Escape') { e.preventDefault(); endTour(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); STEPS[tour.i].done ? endTour(true) : show(tour.i + 1); }
+      else if (e.key === 'ArrowLeft' && tour.i > 0) { e.preventDefault(); show(tour.i - 1); }
+      return;
+    }
+    if (e.key === 'Escape' && !menu.hidden && menu.classList.contains('is-open')) { e.preventDefault(); closeMenu(); return; }
+    if (e.key === 'Escape' && (body.classList.contains('lx-talk-open') || city()?.selected)) {
+      e.preventDefault();
+      leaveBuilding({ restore: false });
+    }
   });
   // keep the ring on its target while the camera moves or the window resizes (cheap: one rect read per frame, only during the tour)
   (function follow() { if (tour.on && !spot.hidden) { const s = STEPS[tour.i]; const t = s.target?.(); if (t) place(t); } requestAnimationFrame(follow); })();

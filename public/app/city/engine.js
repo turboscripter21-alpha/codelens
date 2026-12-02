@@ -3,7 +3,7 @@
  *
  * Port of user-design/codecity-demo-project/city.js. The look, the lib/ components, the
  * lighting, roads, intersections, district pads, sub-plots, greenery, lamps, Gateway,
- * glowing artery, traffic, hover shells + arcs and ground labels all come from that file.
+ * traffic, hover shells + arcs and ground labels all come from that file.
  * What changed: the layout is no longer hand-placed for demo-project; it comes from a
  * CityPlan (lib/city/blockLayout.ts, bundled in codelens-bridge.js) built from any repo.
  *
@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as C from '../citylib/index.js';
 import { FEATURES, LIMITS } from '../features.js';
+import { motionQuality } from './motionQuality.js';
 
 const PAD = 0.25, SUB = 0.06;
 const N = 0, S = Math.PI, W = -Math.PI / 2;
@@ -195,6 +196,7 @@ class Baker {
       // once on the GPU the CPU copies are not needed (picking uses the proxy boxes): free them
       for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(dropArray);
       const mesh = new THREE.Mesh(g, mat);
+      mesh.frustumCulled = false;
       mesh.castShadow = FEATURES.shadows && t.c.cast; mesh.receiveShadow = FEATURES.shadows && t.c.receive; mesh.name = name;
       parent.add(mesh); meshes.push(mesh);
     }
@@ -229,7 +231,7 @@ class VehiclePool {
 }
 
 /* ------------------------------------------------------------------ the city */
-export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0 = 'none', labels: lb0 = FEATURES.folderLabels, night: night0 = false } = {}) {
+export function createCity(host, plan, { onSelect, onOpen, onHover, onDeselect, colorBy: cb0 = 'none', labels: lb0 = FEATURES.folderLabels, night: night0 = false } = {}) {
   let colorBy = FEATURES.colorCoding ? cb0 : 'none', showLabels = FEATURES.folderLabels && lb0;
   let running = true, need = true, raf = 0, frames = 0, simT = 0, last = performance.now(), inTick = false, labelsDirty = true;
   // No preserveDrawingBuffer (it forces a full-buffer copy every frame); pixel ratio capped at 1.5.
@@ -271,8 +273,9 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
   const staticG = new THREE.Group(); scene.add(staticG);
   const bk = new Baker();
   const staticStats = {};
-  // Fine detail (trees, grass tufts, flowers, benches, lamps) is baked separately so the
-  // quality governor can hide it while the camera moves on big cities.
+  // Fine detail (trees, grass tufts, flowers, benches, lamps, fountains) is baked as its
+  // own group. The quality governor must NOT hide this group while the camera moves:
+  // lamps, trees and gardens have to stay visible at every zoom, while panning, day or night.
   const DETAIL = new Set(['tree', 'grass', 'flowers', 'bench', 'lamp', 'fountain']);
   const bkD = new Baker();
   const place = (key, make, x, z, ry = 0, y = 0) => {
@@ -281,20 +284,18 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     st.n++; for (const c of f) st.tris += c.idx.length / 3;
     (DETAIL.has(k) ? bkD : bk).add(f, x, y, z, ry);
   };
-  const art = plan.artery, gw = plan.gateway;
-  const artRow = art ? art.line : -1;
-  const isArtSeg = (r, c) => art && r === artRow && c === art.c0;
+  const gw = plan.gateway;
+  const spineRow = gw.line ?? (Number.isInteger(gw.line) ? gw.line : plan.ZL.findIndex(z => Math.abs(z - gw.z) < 0.01));
+  const spineC0 = Number.isInteger(gw.c0) ? gw.c0 : Math.floor(nC / 2);
   // intersections
   for (let r = 0; r <= nR; r++) for (let c = 0; c <= nC; c++) {
     const sides = [];
     if (r > 0) sides.push('n'); if (r < nR) sides.push('s');
-    if (c > 0) sides.push('w'); if (c < nC || (FEATURES.gateway && r === artRow)) sides.push('e');
-    if (c === nC && FEATURES.gateway && r === (art ? artRow : -1)) { /* exit east */ }
+    if (c > 0) sides.push('w'); if (c < nC || (FEATURES.gateway && r === spineRow)) sides.push('e');
     place('x:' + sides.join(''), () => C.createRoadIntersection({ sides }), XL[c], ZL[r]);
   }
-  // E-W streets
+  // E-W streets (every row, including the street that used to be the wide artery, is a normal road)
   for (let r = 0; r <= nR; r++) for (let c = 0; c < nC; c++) {
-    if (isArtSeg(r, c)) continue;
     const a = XL[c] + 7, b = XL[c + 1] - 7, L = +(b - a).toFixed(2);
     place('rs:' + L, () => C.createRoadStraight({ length: L }), (a + b) / 2, ZL[r], Math.PI / 2);
   }
@@ -302,35 +303,6 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
   for (let c = 0; c <= nC; c++) for (let r = 0; r < nR; r++) {
     const a = ZL[r] + 7, b = ZL[r + 1] - 7, L = +(b - a).toFixed(2);
     place('rs:' + L, () => C.createRoadStraight({ length: L }), XL[c], (a + b) / 2);
-  }
-  // main artery (CommonPath), animated glow: kept as its own object
-  // Everything static in it is baked with the city; only the moving flow pulses stay live,
-  // as one instanced mesh (same look, one draw call).
-  let artery = null;
-  const arteryMats = [];   // unlit glow materials: dimmed at night so roads never glow
-  if (art && FEATURES.glowArtery) {
-    const length = art.x1 - art.x0;
-    const g = C.createCommonPath({ length, intensity: 0.95, width: 14 });
-    g.userData.paused = true;
-    const pulses = [];
-    g.traverse(m => { if (m.isMesh && Math.abs(m.position.y - 0.235) < 1e-3) pulses.push(m); });
-    pulses.forEach(m => m.parent.remove(m));
-    g.position.set((art.x0 + art.x1) / 2, 0, art.z); g.rotation.y = Math.PI / 2;
-    g.traverse(m => { if (m.isMesh) { m.receiveShadow = true; if (m.material?.isMeshBasicMaterial && !arteryMats.some(a => a.m === m.material)) arteryMats.push({ m: m.material, c: m.material.color.clone(), o: m.material.opacity }); } });
-    bk.add(flatten(g), g.position.x, 0, g.position.z, g.rotation.y);
-    if (pulses.length) {
-      const im = new THREE.InstancedMesh(pulses[0].geometry, pulses[0].material, pulses.length);
-      im.frustumCulled = false; scene.add(im);
-      const n = pulses.length, o = new THREE.Object3D();
-      artery = { userData: { im, setTime(t) {
-        for (let i = 0; i < n; i++) {
-          const z = ((t * 8 + (i * length) / n) % length) - length / 2;   // CommonPath's own formula (flowSpeed 8)
-          o.position.set(g.position.x + z, 0.235, art.z); o.rotation.set(0, Math.PI / 2, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
-        }
-        im.instanceMatrix.needsUpdate = true;
-      } } };
-      artery.userData.setTime(0);
-    } else artery = { userData: {} };
   }
   // exit road + Gateway (east edge)
   const gwZ = gw.z;
@@ -405,8 +377,8 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
   }
   if (FEATURES.lamps) for (const l of plan.lamps) place('lamp', () => C.createStreetLamp(), l.x, l.z, l.ry, 0);
   if (FEATURES.trees) for (const t of plan.trees) treeAt(t.x, t.z, t.variant, t.seed, 0);
-  bk.build(staticG, 'static');
-  const detailG = new THREE.Group(); scene.add(detailG); bkD.build(detailG, 'detail');
+  staticG.name = 'static'; bk.build(staticG, 'static');
+  const detailG = new THREE.Group(); detailG.name = 'detail'; scene.add(detailG); bkD.build(detailG, 'detail');
 
   /* ---- buildings: baked into a few meshes, rebuilt when colour-coding changes */
   const bGroup = new THREE.Group(); scene.add(bGroup);
@@ -492,15 +464,14 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     }
     return [A.pt, ...nodePath(best.a, best.b).map(i => nodes[i]), Bp.pt];
   }
-  const isArtery = (a, b) => art && FEATURES.glowArtery && Math.abs(a.z - art.z) < 0.01 && Math.abs(b.z - art.z) < 0.01 && Math.max(a.x, b.x) > art.x0 - 7 && Math.min(a.x, b.x) < art.x1 + 7;
-  const LANES = { bike: { road: 3.2, artery: 5.8, walk: 0.5 }, car: { road: 2, artery: 3.8, walk: 0 }, truck: { road: 2, artery: 3.8, walk: 0 }, bus: { road: 2, artery: 1.8, walk: 0 } };
+  const LANES = { bike: { road: 3.2, walk: 0.5 }, car: { road: 2, walk: 0 }, truck: { road: 2, walk: 0 }, bus: { road: 2, walk: 0 } };
   function laneOffset(raw, kind, closed = false) {
     const pts = raw.filter((p, i) => i === 0 || Math.hypot(p.x - raw[i - 1].x, p.z - raw[i - 1].z) > 1e-6);
     const segs = [], n = closed ? pts.length : pts.length - 1;
     for (let i = 0; i < n; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b.x - a.x, b.z - a.z);
       const d = { x: (b.x - a.x) / L, z: (b.z - a.z) / L };
-      const type = (a.walk || b.walk) ? 'walk' : isArtery(a, b) ? 'artery' : 'road';
+      const type = (a.walk || b.walk) ? 'walk' : 'road';
       segs.push({ a, b, d, nrm: { x: -d.z, z: d.x }, off: LANES[kind][type], y: type === 'walk' ? PAD + 0.04 : 0.07 });
     }
     const out = [], pushP = (x, z, y) => out.push(new THREE.Vector3(x, y, z));
@@ -577,10 +548,10 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
         for (let k = 0; k < 2; k++) addPingPong(mergedObject(() => C.createCar({ style, color }), 'car' + (i % 3)), routeToGateway(fa), 'car', { speed: 10, pause: 0.6, phase: k * 0.5 + i * 0.17 });
       });
     }
-    // buses = events circulating on the artery and around downtown
+    // buses = events circulating around downtown and the gateway street
     if (nR >= 1 && nC >= 1) {
       const n = (x, z) => ({ x, z });
-      const c0 = art ? art.c0 : Math.floor(nC / 2), r0 = art ? art.line : Math.floor(nR / 2);
+      const c0 = spineC0, r0 = spineRow >= 0 ? spineRow : Math.floor(nR / 2);
       const rUp = Math.max(0, r0 - 1), rDn = Math.min(nR, r0 + 1);
       const loops = [
         [n(XL[c0], ZL[r0]), n(XL[c0 + 1], ZL[r0]), n(XL[c0 + 1], ZL[rUp]), n(XL[c0], ZL[rUp])],
@@ -699,8 +670,7 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     for (const s of d.subplots) if (s.label) LABELS.push([s.label, (s.x0 + s.x1) / 2, s.z1 - 0.8, 'sub']);
   }
   if (FEATURES.gateway) LABELS.push(['Gateway → outside world', gw.x, gwZ + 6.5, 'gate']);
-  if (artery) LABELS.push(['main artery · common path', (art.x0 + art.x1) / 2 - 10, art.z + 0.2, 'artery']);
-  const PRI = { gate: 0, big: 1, artery: 2, sub: 3 };   // folder signs before the artery tag
+  const PRI = { gate: 0, big: 1, sub: 3 };
   const labelEls = LABELS.map((L, i) => ({ L, i, n: L[3] === 'big' ? -L[4].buildings.length : 0 }))
     .sort((a, b) => PRI[a.L[3]] - PRI[b.L[3]] || a.n - b.n || a.i - b.i).slice(0, Math.max(LIMITS.labels, 900))
     .map(({ L: [t, x, z, cls, dist] }, rank) => {
@@ -812,8 +782,9 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
   const lampPts = new Float32Array(((FEATURES.lamps && plan.lamps) || []).length * 3);
   (FEATURES.lamps ? plan.lamps : []).forEach((l, i) => { lampPts[i * 3] = l.x + Math.sin(l.ry || 0) * 1.4; lampPts[i * 3 + 1] = 6.2; lampPts[i * 3 + 2] = l.z + Math.cos(l.ry || 0) * 1.4; });
   const lampGeo = new THREE.BufferGeometry(); lampGeo.setAttribute('position', new THREE.BufferAttribute(lampPts, 3));
+  lampGeo.computeBoundingSphere();
   const lampGlow = new THREE.Points(lampGeo, new THREE.PointsMaterial({ map: glowTex, size: 5.5, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffd890 }));
-  lampGlow.visible = false; scene.add(lampGlow);
+  lampGlow.frustumCulled = false; lampGlow.visible = false; scene.add(lampGlow);
   let qVis = true, night = 0, nightTo = 0, nightFrom = 0, nightT0 = 0;
   const NIGHT_MS = 900;
   /* clouds (FEATURES.clouds): soft low-poly puffs, ONE instanced mesh (~60 small spheres, one draw call).
@@ -880,8 +851,6 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     stars.material.opacity = k; stars.visible = k > 0.02;
     cloudMat.color.setRGB(1 - 0.72 * k, 1 - 0.7 * k, 1 - 0.6 * k); cloudMat.emissive.setRGB(0.79 * (1 - k) + 0.07 * k, 0.83 * (1 - k) + 0.09 * k, 0.9 * (1 - k) + 0.16 * k);
     lampGlow.visible = k > 0.02; lampGlow.material.opacity = 0.85 * k;
-    for (const a of arteryMats) { a.m.color.copy(a.c).multiplyScalar(1 - 0.82 * k); a.m.opacity = a.o * (1 - 0.85 * k); }
-    if (artery?.userData.im) artery.userData.im.visible = qVis && k < 0.5;
     labelsDirty = true;
   }
   function setNight(on, animate = true) {
@@ -889,6 +858,48 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     nightTo = on ? 1 : 0; nightFrom = night; nightT0 = performance.now();
     if (!animate) applyNight(nightTo);
     requestRender();
+  }
+
+  /* ---- camera flights (search, a building click, folder click): eased, and cancelled the
+     moment the user drags, zooms or pinches, so a flight never fights the user and never
+     locks the controls. A saved view is restored by "Back to city". */
+  let flight = 0, flying = false, savedView = null;
+  function flyCam(c, p1) {
+    const t0 = controls.target.clone(), p0 = cam.position.clone(), my = ++flight; flying = true;
+    const T = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700, s0 = performance.now();
+    const step = () => {
+      if (my !== flight) return;
+      const k = T ? Math.min(1, (performance.now() - s0) / T) : 1, e = 1 - Math.pow(1 - k, 3);
+      controls.target.lerpVectors(t0, c, e); cam.position.lerpVectors(p0, p1, e); controls.update();
+      labelsDirty = true; motionUntil = Math.max(motionUntil, performance.now() + 120); requestRender();
+      if (k < 1) requestAnimationFrame(step); else flying = false;
+    };
+    step();
+  }
+  const stopFlight = () => { flight++; flying = false; };
+  function saveView() {
+    if (savedView) return;
+    savedView = { pos: cam.position.clone(), target: controls.target.clone() };
+  }
+  function clearSavedView() { savedView = null; }
+  function restoreView() {
+    stopFlight();
+    const snap = savedView; savedView = null;
+    if (!snap) { fitView(); placeSky(); requestRender(); return; }
+    flyCam(snap.target, snap.pos);
+  }
+  const groundPt = new THREE.Vector3(), groundPl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  function onVoid(ev) {   // empty ground or sky: not a building, a road or a folder block
+    const r = renderer.domElement.getBoundingClientRect();
+    mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, cam);
+    if (!ray.ray.intersectPlane(groundPl, groundPt)) return true;              // sky
+    const x = groundPt.x, z = groundPt.z;
+    for (const d of plan.districts) { if (d.kind === 'park') continue; const pad = d.pad; if (x >= pad.x0 - 1 && x <= pad.x1 + 1 && z >= pad.z0 - 1 && z <= pad.z1 + 1) return false; }
+    const near = (L, v) => { for (let i = 0; i < L.length; i++) if (Math.abs(L[i] - v) <= 4.6) return true; return false; };
+    const inGrid = x >= XL[0] - 5 && x <= XL[nC] + 5 && z >= ZL[0] - 5 && z <= ZL[nR] + 5;
+    if (inGrid && (near(XL, x) || near(ZL, z))) return false;                 // a street
+    return true;
   }
 
   /* ---- picking + hover: at most once per frame, never while a button is down or the camera moves */
@@ -913,12 +924,22 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
   });
   renderer.domElement.addEventListener('pointerleave', () => { pendingMove = null; tip.style.display = 'none'; if (hovered) { hovered = null; highlight(selected); } });
   let down = null;
-  renderer.domElement.addEventListener('pointerdown', (ev) => { down = [ev.clientX, ev.clientY]; });
-  renderer.domElement.addEventListener('pointerup', (ev) => { if (!down || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return; const p = pick(ev); if (p) onSelect && onSelect(p); });
+  renderer.domElement.addEventListener('pointerdown', (ev) => { down = [ev.clientX, ev.clientY]; stopFlight(); });
+  renderer.domElement.addEventListener('pointerup', (ev) => {
+    if (!down || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return;
+    const p = pick(ev);
+    if (p) { onSelect && onSelect(p); return; }
+    // empty ground / sky: deselect; the camera stays exactly where it is (no snap back)
+    if (onVoid(ev)) {
+      stopFlight();
+      if (onDistrict) api.setDistrict(null, false);
+      onDeselect && onDeselect();
+    }
+  });
   renderer.domElement.addEventListener('dblclick', (ev) => { const p = pick(ev); if (p) { ev.preventDefault(); onOpen && onOpen(p); } });
   renderer.domElement.addEventListener('contextmenu', (ev) => ev.preventDefault());   // right-drag pans
-  renderer.domElement.addEventListener('wheel', () => { motionUntil = performance.now() + 350; }, { passive: true });
-  controls.addEventListener('start', () => { dragging = true; motionUntil = performance.now() + 350; tip.style.display = 'none'; requestRender(); });
+  renderer.domElement.addEventListener('wheel', () => { stopFlight(); motionUntil = performance.now() + 350; }, { passive: true });
+  controls.addEventListener('start', () => { stopFlight(); dragging = true; motionUntil = performance.now() + 350; tip.style.display = 'none'; requestRender(); });
   controls.addEventListener('end', () => { dragging = false; motionUntil = performance.now() + 250; requestRender(); });
   // 'change' fires from user input AND from controls.update() inside tick (damping); inside tick
   // it must not schedule another frame, or every damped frame would start one more loop.
@@ -926,16 +947,19 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
 
   /* ---- adaptive quality governor
      While the camera moves, frame time is watched. If frames get slow the governor steps
-     down: 1 = traffic frozen + hidden, 2 = lower pixel ratio, 3 = low-detail buildings and no
-     small scenery. Big cities start moving at level 3. When the camera stops (idle 250 ms),
-     full quality comes back for the still image. Levels never change the idle look. */
+     down: 1 = traffic frozen (but still drawn), 2 = lower pixel ratio, 3 = low-detail buildings.
+     Trees, gardens, lamps, benches and vehicles stay visible at every level. Big cities start
+     moving at level 3. When the camera stops (idle 250 ms), full quality comes back. */
   let motionUntil = 0, inMotion = false, qLevel = 0, qFloor = 0, slow = 0, fast = 0, lastFrameT = 0, lastRenderT = 0;
   const perfRing = { cpu: new Float32Array(240), dt: new Float32Array(240), moving: new Uint8Array(240), n: 0 };
   function applyQuality(level) {
-    vGroup.visible = level < 1 && FEATURES.traffic; qVis = level < 1; if (artery?.userData.im) artery.userData.im.visible = qVis && night < 0.5;
-    const dpr = level >= 2 ? Math.min(DPR_FULL, 1) : DPR_FULL;
+    const q = motionQuality(level);
+    vGroup.visible = FEATURES.traffic && q.vehiclesVisible;
+    qVis = !q.trafficFrozen;
+    lampGlow.visible = night > 0.02 && q.lampsVisible;
+    const dpr = q.lowPixelRatio ? Math.min(DPR_FULL, 1) : DPR_FULL;
     if (renderer.getPixelRatio() !== dpr) { renderer.setPixelRatio(dpr); resize(); }
-    detailG.visible = level < 3; bLo.visible = level >= 3 && bLo.children.length > 0; bGroup.visible = !bLo.visible;
+    detailG.visible = q.detailVisible; bLo.visible = q.lowDetailBuildings && bLo.children.length > 0; bGroup.visible = !bLo.visible;
   }
   function setMotion(on) {
     if (on === inMotion) return;
@@ -945,7 +969,7 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
   }
 
   /* ---- loop: exactly one requestAnimationFrame chain; continuous only while something moves */
-  const animated = movers.length > 0 || !!artery;
+  const animated = movers.length > 0;
   const tickers = [];
   function requestRender() { need = true; if (running && !raf && !inTick) raf = requestAnimationFrame(tick); }
   function tick(now) {
@@ -959,14 +983,14 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     setMotion(motion);
     if (nightTo !== night) { const k = Math.min(1, (now - nightT0) / NIGHT_MS); applyNight(nightFrom + (nightTo - nightFrom) * (k * k * (3 - 2 * k))); need = true; }
     if (pendingMove && !motion) { const ev = pendingMove; pendingMove = null; hoverAt(ev); }
-    const trafficOn = animated && vGroup.visible;
+    const trafficOn = animated && FEATURES.traffic && qVis;
     let hold = false;
     for (let i = 0; i < tickers.length; i++) { try { if (tickers[i](dt, now)) hold = true; } catch (err) { console.warn(err); } }
     // idle traffic animates at ~30 fps (half the GPU work); camera motion renders every frame
     const due = need || motion || dots.length || (trafficOn && now - lastRenderT > 31) || hold;
     if (due) {
       simT += dt;
-      if (trafficOn) { updateMovers(simT); pool.sync(); artery?.userData.setTime?.(simT); }
+      if (trafficOn) { updateMovers(simT); pool.sync(); }
       if (qLevel < 2 && (trafficOn || !motion)) stepClouds(dt);   // clouds freeze at governor level >= 2
       updateDots(simT);
       if (labelsDirty) updateLabels();
@@ -1002,8 +1026,9 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     const i = (perfRing.n - 1 + 240) % 240, ri = renderer.info.render;
     hud.textContent = `${fps.toFixed(0)} fps · frame ${perfRing.dt[i].toFixed(1)} ms · js ${perfRing.cpu[i].toFixed(2)} ms\n${ri.calls} draws · ${(ri.triangles / 1000).toFixed(0)}k tris · dpr ${renderer.getPixelRatio()} · q${inMotion ? qLevel : 0}${inMotion ? ' moving' : ''}`;
   }
-  return {
-    select(id) { selected = id; highlight(id); },
+  const api = {
+    select(id) { selected = id || null; highlight(selected); },
+    get selected() { return selected; },
     setColorBy(v) { if (!FEATURES.colorCoding) return; colorBy = v; buildBuildings(); },
     get colorBy() { return colorBy; },
     setLabels(v) { showLabels = !!v && FEATURES.folderLabels; updateLabels(); requestRender(); },
@@ -1012,22 +1037,18 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     setNight, get night() { return nightTo === 1; },
     perf,
     setMarkers,
-    /* smooth camera flight to a building (search, where-to-start); instant with reduced motion */
+    /* smooth camera flight to a building (search, a click, where-to-start); instant with reduced motion.
+       Any drag, wheel or pinch cancels the flight so the user is immediately back in free orbit. */
     flyTo(id, dist = 60) {
       const i = byId.get(id); if (i === undefined) return false;
       const c = info[i].box.getCenter(new THREE.Vector3()); c.y = Math.min(c.y, info[i].box.min.y + 4);
       const dir = cam.position.clone().sub(controls.target).normalize();
-      const t0 = controls.target.clone(), p0 = cam.position.clone(), p1 = c.clone().addScaledVector(dir, dist);
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, T = reduce ? 0 : 700, s0 = performance.now();
-      const step = () => {
-        const k = T ? Math.min(1, (performance.now() - s0) / T) : 1, e = 1 - Math.pow(1 - k, 3);
-        controls.target.lerpVectors(t0, c, e); cam.position.lerpVectors(p0, p1, e); controls.update();
-        labelsDirty = true; motionUntil = Math.max(motionUntil, performance.now() + 120); requestRender();
-        if (k < 1) requestAnimationFrame(step);
-      };
-      step();
+      flyCam(c, c.clone().addScaledVector(dir, dist));
       return true;
     },
+    saveView, restoreView, clearSavedView, stopFlight,
+    get flying() { return flying; },
+    get hasSavedView() { return !!savedView; },
     /* highlight one folder district (sidebar folder click): outline its block, keep its sign on top, fly there */
     setDistrict(key, fly = true) {
       if (districtRing) { scene.remove(districtRing); districtRing.geometry.dispose(); districtRing = null; }
@@ -1045,10 +1066,7 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
         if (fly) {
           const c = new THREE.Vector3((p.x0 + p.x1) / 2, 0, (p.z0 + p.z1) / 2), dist = Math.max(95, Math.max(p.x1 - p.x0, p.z1 - p.z0) * 2.6);
           const dir = cam.position.clone().sub(controls.target).normalize();
-          const t0 = controls.target.clone(), p0 = cam.position.clone(), p1 = c.clone().addScaledVector(dir, dist);
-          const T = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700, s0 = performance.now();
-          const step = () => { const k = T ? Math.min(1, (performance.now() - s0) / T) : 1, e = 1 - Math.pow(1 - k, 3); controls.target.lerpVectors(t0, c, e); cam.position.lerpVectors(p0, p1, e); controls.update(); labelsDirty = true; motionUntil = Math.max(motionUntil, performance.now() + 120); requestRender(); if (k < 1) requestAnimationFrame(step); };
-          step();
+          flyCam(c, c.clone().addScaledVector(dir, dist));
         }
       }
       labelsDirty = true; requestRender();
@@ -1063,7 +1081,7 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     memInfo: () => ({ ...renderer.info.memory }),
     staticStats: () => staticStats,
     debug() { const by = {}; scene.traverse(o => { if (o.isMesh && o.visible) { const k = o.name || '?'; const t = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); by[k] = by[k] || { meshes: 0, tris: 0 }; by[k].meshes++; by[k].tris += Math.round(t); } }); return by; },
-    render: () => { updateMovers(simT); pool.sync(); artery?.userData.setTime?.(simT); updateLabels(); renderer.render(scene, cam); return true; },
+    render: () => { updateMovers(simT); pool.sync(); updateLabels(); renderer.render(scene, cam); return true; },
     setTime: (t) => { simT = t; },
     screenRect(id) {   // the building's on-screen box (all 8 corners projected), for tour highlights
       const i = byId.get(id); if (i === undefined) return null; const b = info[i].box, r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
@@ -1091,6 +1109,7 @@ export function createCity(host, plan, { onSelect, onOpen, onHover, colorBy: cb0
     },
     dispose() { running = false; tickers.length = 0; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', onVis); renderer.dispose(); host.replaceChildren(); },
   };
+  return api;
   function countMeshes() { const by = {}; scene.traverse(o => { if (o.isMesh && o.visible) { const k = (o.name || '?').replace(/\d+$/, '') + (o.material.transparent ? '(t)' : ''); by[k] = (by[k] || 0) + 1; } }); return by; }
 }
 

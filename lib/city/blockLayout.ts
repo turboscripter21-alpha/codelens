@@ -12,7 +12,7 @@ import type { FileKind, Project, ProjectFile } from "../types";
 import { dict } from "../safeDict";
 
 export const ROAD_HALF = 4; // RoadStraight default width 8
-export const ARTERY_HALF = 7; // CommonPath width 14 (the demo's main artery)
+export const ARTERY_HALF = 7; // retired wide-artery half-width (only used if glowArtery is forced on)
 export const APRON = 7; // half-size of an intersection tile incl. crosswalks
 export const LOT_W = 9;
 export const LOT_D = 9;
@@ -89,7 +89,7 @@ export interface CityPlan {
   edges: [number, number][];
   exitNode: number;
   artery: { z: number; x0: number; x1: number; line: number; c0: number; c1: number } | null;
-  gateway: { x: number; z: number; exitEnd: number };
+  gateway: { x: number; z: number; exitEnd: number; line: number; c0: number };
   bounds: Rect;
   districts: PlanDistrict[];
   buildings: PlanBuilding[];
@@ -366,7 +366,7 @@ export function planCity(project: Pick<Project, "name" | "files">, o: PlanOption
   const downtown = order[0];
   const dc = cellOf[downtown];
   const arteryLine = R === 1 ? 1 : dc.r + 1 < R ? dc.r + 1 : dc.r; // a ZL index
-  const isArt = (line: number, c: number) => o.glowArtery !== false && line === arteryLine && c === dc.c;
+  const isArt = (line: number, c: number) => o.glowArtery === true && line === arteryLine && c === dc.c;
   const arteryRows = new Set([arteryLine - 1, arteryLine].filter((r) => r >= 0 && r < R));
 
   const minCell = D > 60 ? 14 : MIN_CELL; // many tiny folders: tighter cells
@@ -377,7 +377,7 @@ export function planCity(project: Pick<Project, "name" | "files">, o: PlanOption
     colW[c] = Math.max(colW[c], shapes[i].w);
     rowD[r] = Math.max(rowD[r], shapes[i].d);
   });
-  for (const r of arteryRows) if (o.glowArtery !== false) rowD[r] += ARTERY_HALF - ROAD_HALF;
+  for (const r of arteryRows) if (o.glowArtery === true) rowD[r] += ARTERY_HALF - ROAD_HALF;
   const XL = [0];
   for (let c = 0; c < C; c++) XL.push(XL[c] + ROAD_HALF * 2 + colW[c]);
   const ZL = [0];
@@ -553,8 +553,8 @@ export function planCity(project: Pick<Project, "name" | "files">, o: PlanOption
     nodes,
     edges,
     exitNode,
-    artery: o.glowArtery !== false ? { z: ZL[arteryLine], x0: XL[dc.c] + APRON, x1: XL[dc.c + 1] - APRON, line: arteryLine, c0: dc.c, c1: dc.c + 1 } : null,
-    gateway: { x: XL[C] + 18, z: gwZ, exitEnd: XL[C] + EXIT_LEN },
+    artery: o.glowArtery === true ? { z: ZL[arteryLine], x0: XL[dc.c] + APRON, x1: XL[dc.c + 1] - APRON, line: arteryLine, c0: dc.c, c1: dc.c + 1 } : null,
+    gateway: { x: XL[C] + 18, z: gwZ, exitEnd: XL[C] + EXIT_LEN, line: arteryLine, c0: dc.c },
     bounds,
     districts,
     buildings,

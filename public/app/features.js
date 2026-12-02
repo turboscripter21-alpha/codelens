@@ -1,9 +1,9 @@
 /* CodeLens feature flags: one switch per optional city feature.
    Everything is ON for now (Maverick: "include everything"); flip a flag to false to
    remove that feature. You can also try a flag for one visit with the URL, e.g.
-   workspace.html?ff=traffic:0,glowArtery:0 */
+   workspace.html?ff=traffic:0,clouds:0 */
 export const FEATURES = {
-  glowArtery: true,      // the glowing main artery / common path (CommonPath) through downtown; false = plain roads only
+  glowArtery: false,     // retired: the wide glowing “main artery / common path” is gone; that street is a normal road
   traffic: true,         // moving bikes, cars, buses and trucks on the road grid
   folderLabels: true,    // HTML folder labels on the ground (toggle in the workspace, never painted on buildings)
   colorCoding: true,     // colour-code toggle: none / module type / language (default view is none)

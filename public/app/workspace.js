@@ -224,8 +224,14 @@ const host = $('[data-city]');
 let colorBy = FEATURES.colorCoding && ['moduleType', 'language', ...(FEATURES.healthColors ? ['health'] : [])].includes(q.get('colorBy')) ? q.get('colorBy') : 'none';
 const city = createCity(host, plan, {
   colorBy, night, labels: FEATURES.folderLabels && q.get('labels') !== '0',
-  onSelect: id => { const b = bById[id]; select(b.members ? b.members[0] : id); },
+  onSelect: id => {
+    const b = bById[id]; const p = b.members ? b.members[0] : id;
+    city.saveView?.();
+    select(p);
+    if (b && city.flyTo) city.flyTo(b.id);
+  },
   onOpen: id => { const b = bById[id]; const p = b.members ? b.members[0] : id; select(p); enterFocus(p, byPath[p]); },
+  onDeselect: () => deselect(),
 });
 window.__codelensCity = city;
 onTheme = on => city.setNight && city.setNight(on, true);
@@ -287,6 +293,19 @@ function select(p, push) {
   $('[data-tabfile]').textContent = base(p); $('[data-codefile]').textContent = p;
   if (!$('#view-code').hidden) showCode(p);
   if (push !== false) history.replaceState(null, '', '?' + new URLSearchParams({ ...Object.fromEntries(q), file: p }).toString());
+}
+
+function deselect() {
+  current = null;
+  city.select(null);
+  city.clearSavedView?.();
+  document.querySelectorAll('.ws-files [data-path]').forEach(e => e.removeAttribute('aria-current'));
+  try {
+    const params = new URLSearchParams({ ...Object.fromEntries(q) });
+    params.delete('file');
+    const s = params.toString();
+    history.replaceState(null, '', s ? '?' + s : location.pathname);
+  } catch (err) { /* ignore */ }
 }
 
 /* Code tab: the real source, read only */
@@ -366,7 +385,7 @@ document.addEventListener('dblclick', e => {
   select(b.dataset.path); enterFocus(b.dataset.path, byPath[b.dataset.path]);
 });
 document.querySelectorAll('.ws-focus__close, .ws-focus__back').forEach(b => b.addEventListener('click', exitFocus));
-window.CodeLensWorkspace = { focus: p => { select(p); enterFocus(p, byPath[p]); }, exit: exitFocus, select, city, plan };
+window.CodeLensWorkspace = { focus: p => { select(p); enterFocus(p, byPath[p]); }, exit: exitFocus, select, deselect, city, plan };
 new MutationObserver(() => city.pause(document.body.classList.contains('is-focus') || document.body.classList.contains('is-sum') || $('#view-city').hidden)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
 /* colour-code + folder label toggles (feature flags: colorCoding, folderLabels) */
@@ -401,7 +420,11 @@ let startList = [];
 const flyTo = (p, opts = {}) => {
   if (isFocus()) exitFocus();
   show('city'); select(p);
-  const b = buildingOf(p); if (b && city.flyTo) city.flyTo(b.id, opts.dist);
+  const b = buildingOf(p);
+  if (b && city.flyTo) {
+    if (opts.remember !== false) city.saveView?.();
+    city.flyTo(b.id, opts.dist);
+  }
 };
 {
   const btn = $('[data-start-open]'), panel = $('[data-startpanel]'), ol = $('[data-startlist]');

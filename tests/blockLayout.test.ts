@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analyzeEntries } from "../lib/analyze/analyze";
 import type { SourceEntry } from "../lib/analyze/collect";
-import { planCity, MAX_BUILDINGS, type CityPlan } from "../lib/city/blockLayout";
+import { planCity, MAX_BUILDINGS, ROAD_HALF, type CityPlan } from "../lib/city/blockLayout";
 
 const src = { kind: "zip", name: "t.zip" } as const;
 
@@ -113,4 +113,26 @@ test("sub-folders are their own districts; folders with only sub-folders get non
   // siblings sit next to each other: src/components and src/components/forms are adjacent cells
   const a = ds.find((x) => x.key === "src/components")!.cell, b = ds.find((x) => x.key === "src/components/forms")!.cell;
   assert.ok(Math.abs(a.c - b.c) + Math.abs(a.r - b.r) <= 2, "parent and sub-folder are near each other");
+});
+
+test("default plan has no main artery; every block uses a normal road width", () => {
+  for (const n of [12, 120, 900]) {
+    const p = plan(n);
+    assert.equal(p.artery, null, `${n}: artery still planned`);
+    assert.ok(p.gateway && Number.isInteger(p.gateway.line), `${n}: gateway.line`);
+    for (const d of p.districts) {
+      const { c, r } = d.cell;
+      assert.equal(d.pad.z0, p.ZL[r] + ROAD_HALF, `${n}: ${d.key} pad.z0`);
+      assert.equal(d.pad.z1, p.ZL[r + 1] - ROAD_HALF, `${n}: ${d.key} pad.z1`);
+      assert.equal(d.pad.x0, p.XL[c] + ROAD_HALF);
+      assert.equal(d.pad.x1, p.XL[c + 1] - ROAD_HALF);
+    }
+  }
+});
+
+test("glowArtery can still be forced on, but is off by default", () => {
+  const off = plan(40);
+  const on = planCity(analyzeEntries(repo(40), { name: "t", source: src }), { glowArtery: true });
+  assert.equal(off.artery, null);
+  assert.ok(on.artery && on.artery.line === on.gateway.line);
 });
